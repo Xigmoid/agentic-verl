@@ -3,7 +3,7 @@
 Each episode gets its own workspace directory.  Generated code runs as a
 subprocess with a wall-clock timeout, ``matplotlib.use("Agg")`` forced via
 ``MPLBACKEND`` and a per-episode ``TMPDIR`` (fast_downward-style temp
-isolation, see alfworld/run_grpo.sh notes about the full root filesystem).
+isolation, see alfworld/scripts/run_grpo.sh notes about the full root filesystem).
 
 The subprocess is the training env's own python (``V2CODE_PYTHON_BIN``), so
 matplotlib/numpy/PIL are guaranteed present; no network egress is attempted
