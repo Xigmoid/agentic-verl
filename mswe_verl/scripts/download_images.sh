@@ -1,35 +1,38 @@
 #!/usr/bin/env bash
-# 按训练 batch 滚动拉 sweb.eval 镜像(D-Q3 磁盘策略: /data 沙盒盘, ≤60 镜像滚动 + prune)
-# 用法:
-#   bash scripts/download_images.sh --tasks data/tasks.parquet --limit 20
-#   bash scripts/download_images.sh --ids-file ids.txt
+# Pull Docker images listed in a tasks parquet file with optional rolling cap.
+# Usage: bash mswe_verl/scripts/download_images.sh --tasks mswe_verl/data/dev_tasks_sbv200.parquet --limit 20
 set -euo pipefail
 
-export DOCKER_HOST=${DOCKER_HOST:-unix:///data/docker-sandbox/docker.sock}
-ROOT=/sharedata/djx_oss/agentic_rl
-MAX_IMAGES=${MAX_IMAGES:-60}
+export DOCKER_HOST="${DOCKER_HOST:-unix:///var/run/docker.sock}"
+MAX_IMAGES="${MAX_IMAGES:-60}"
 
-declare -a ARGS=()
 TASKS=""; IDS=""; LIMIT=20
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --tasks) TASKS=$2; shift 2;;
-    --ids-file) IDS=$2; shift 2;;
-    --limit) LIMIT=$2; shift 2;;
-    *) echo "unknown $1"; exit 1;;
+    --tasks) TASKS="$2"; shift 2;;
+    --ids-file) IDS="$2"; shift 2;;
+    --limit) LIMIT="$2"; shift 2;;
+    *) echo "unknown option: $1" >&2; exit 1;;
   esac
 done
 
-source /root/miniconda3/etc/profile.d/conda.sh && conda activate verl
-export HF_ENDPOINT=https://hf-mirror.com
+if [[ -z "$TASKS" ]]; then
+  echo "Usage: $0 --tasks <tasks.parquet> [--ids-file <ids.txt>] [--limit N]" >&2
+  exit 1
+fi
 
-# 统一从 tasks.parquet 取镜像名(与 mini get_swebench_docker_image_name 同款逻辑)
-python - "$TASKS" "$IDS" "$LIMIT" <<'PY' > /tmp/opencode/images_to_pull.txt
-import sys, pandas as pd
-tasks_path, ids_path, limit = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "", int(sys.argv[3]) if len(sys.argv) > 3 else 20
+TMP_LIST="$(mktemp)"
+trap 'rm -f "$TMP_LIST"' EXIT
+
+python3 - "$TASKS" "$IDS" "$LIMIT" <<'PY' > "$TMP_LIST"
+import sys
+import pandas as pd
+
+tasks_path, ids_path, limit = sys.argv[1], sys.argv[2], int(sys.argv[3])
 df = pd.read_parquet(tasks_path)
 if ids_path:
-    ids = {l.strip() for l in open(ids_path) if l.strip()}
+    with open(ids_path, encoding="utf-8") as f:
+        ids = {line.strip() for line in f if line.strip()}
     df = df[df.instance_id.isin(ids)]
 for name in df["image_name"].head(limit):
     print(name)
@@ -41,12 +44,10 @@ while read -r img; do
   echo "[pull $((n+1))] $img"
   docker pull "$img" || echo "  [warn] pull failed: $img"
   n=$((n+1))
-  # 滚动上限: 超过 MAX_IMAGES 清理最旧的无标签镜像
   count=$(docker images -q | wc -l)
   if (( count > MAX_IMAGES )); then
     docker image prune -f >/dev/null 2>&1 || true
   fi
-done < /tmp/opencode/images_to_pull.txt
+done < "$TMP_LIST"
 
 echo "done; images on disk: $(docker images -q | wc -l)"
-docker system df | head -4

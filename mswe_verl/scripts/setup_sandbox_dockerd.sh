@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
-# 独立 dockerd 实例:数据落 /data/docker-sandbox(系统 dockerd 在 / 盘且不可动)。
-# 用法: bash scripts/setup_sandbox_dockerd.sh   (幂等)
-# 客户端: export DOCKER_HOST=unix:///data/docker-sandbox/docker.sock
+# Start an isolated dockerd instance for SWE-bench containers.
+# Usage: SANDBOX_ROOT=./docker-sandbox bash mswe_verl/scripts/setup_sandbox_dockerd.sh
 set -euo pipefail
 
-SB_ROOT=/data/docker-sandbox
-SOCK=$SB_ROOT/docker.sock
-PIDFILE=$SB_ROOT/docker.pid
-LOGFILE=$SB_ROOT/dockerd.log
+SB_ROOT="${SANDBOX_ROOT:-$PWD/docker-sandbox}"
+SOCK="$SB_ROOT/docker.sock"
+PIDFILE="$SB_ROOT/docker.pid"
+LOGFILE="$SB_ROOT/dockerd.log"
 
 mkdir -p "$SB_ROOT/data" "$SB_ROOT/exec"
 
@@ -21,6 +20,11 @@ if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
     exit 1
 fi
 
+MIRROR_ARGS=()
+if [[ -n "${DOCKER_REGISTRY_MIRROR:-}" ]]; then
+    MIRROR_ARGS+=(--registry-mirror="$DOCKER_REGISTRY_MIRROR")
+fi
+
 nohup dockerd \
     --data-root="$SB_ROOT/data" \
     --exec-root="$SB_ROOT/exec" \
@@ -30,17 +34,18 @@ nohup dockerd \
     --ip6tables=false \
     --bridge=none \
     --storage-driver=overlay2 \
-    --registry-mirror=https://docker.1ms.run \
+    "${MIRROR_ARGS[@]}" \
     --log-level=warn \
     >"$LOGFILE" 2>&1 &
 
-for i in $(seq 1 60); do
+for _ in $(seq 1 60); do
     if DOCKER_HOST="unix://$SOCK" docker info >/dev/null 2>&1; then
-        echo "sandbox dockerd ready: $SOCK (data-root=$SB_ROOT/data)"
+        echo "sandbox dockerd ready: unix://$SOCK"
         exit 0
     fi
     sleep 1
 done
+
 echo "sandbox dockerd failed to start; log:" >&2
 tail -20 "$LOGFILE" >&2
 exit 1

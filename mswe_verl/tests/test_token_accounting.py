@@ -30,7 +30,7 @@ from mswe_verl.loop.mini_agent_loop import MiniSweAgentLoop
 from mswe_verl.protocol import renderer
 from mswe_verl.protocol.constants import load_frozen
 
-MODEL = "/sharedata/mdl/Qwen/Qwen3-4B-Instruct-2507"
+MODEL = "Qwen/Qwen3-4B-Instruct-2507"
 IMAGE = "bitnami/git:latest"
 TOKENIZER = None
 
@@ -82,7 +82,7 @@ class FakeLoop(MiniSweAgentLoop):  # noqa: F821 — imported below under pytest.
     async def apply_chat_template(self, messages, **kw):
         return TOKENIZER.apply_chat_template(messages, add_generation_prompt=True, tokenize=True)
 
-    def _make_kwargs(self, instance_id="smoke__loop"):
+    def _make_kwargs(self, instance_id="test__loop"):
         return {
             "instance_id": instance_id,
             "image_name": IMAGE,

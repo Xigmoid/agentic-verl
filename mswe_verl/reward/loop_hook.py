@@ -2,7 +2,7 @@
 
 Selection via MSWE_REWARD_BACKEND env:
   sync   (default)  — verify inside the episode container, blocking the loop coroutine
-                      (P1 smoke scale: reward verification ~1-3 min, acceptable)
+                      (synchronous reward verification ~1-3 min per episode)
   async             — placeholder for the P2 RewardLoopWorker pool (plan §3.5/§6 risk 6:
                       keep sync as fallback switch until async is validated in M3)
 

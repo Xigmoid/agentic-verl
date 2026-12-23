@@ -1,7 +1,7 @@
 """Sandbox interface + submit semantics.
 
 ENV0 = LocalDockerSandbox: one docker container per episode, commands via
-`docker exec` (asyncio.to_thread). This is the P1 smoke environment; ENV1
+`docker exec` (asyncio.to_thread). Primary local Docker environment; ENV1
 (swerex) plugs into the same Protocol later.
 
 The Protocol mirrors minisweagent.environments.local.LocalEnvironment.execute's

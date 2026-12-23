@@ -9,7 +9,7 @@ Plan §3.8: dev = SBV 200 题固定子集 (avg@n, 贪心) + TB21(廉价版)。
 
 Usage:
   python -m mswe_verl.eval.run_dev emit --endpoint http://127.0.0.1:8000/v1 \
-      --model /sharedata/mdl/Qwen/Qwen3-4B-Instruct-2507 --out data/dev_run1
+      --model Qwen/Qwen3-4B-Instruct-2507 --out data/dev_run1
   # then (GPU window):
   bash data/dev_run1/run_mini.sh           # mini runner batch
   python -m mswe_verl.eval.run_dev grade --run-dir data/dev_run1
@@ -22,7 +22,6 @@ import json
 import os
 from pathlib import Path
 
-os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
 
 import pandas as pd
 
@@ -71,7 +70,7 @@ def cmd_emit(args) -> int:
     (out / "run_mini.sh").write_text(
         "#!/usr/bin/env bash\n"
         "set -euo pipefail\n"
-        f"DOCKER_HOST=${{DOCKER_HOST:-unix:///data/docker-sandbox/docker.sock}} \\\n"
+        f"DOCKER_HOST=${{DOCKER_HOST:-unix:///var/run/docker.sock}} \\\n"
         f"python -m minisweagent.run.benchmarks.swebench \\\n"
         f"  --subset {out / 'dev_tasks'} --split train --workers {args.workers} \\\n"
         f"  --config {out / 'mini_config.yaml'} -o {out / 'mini_out'}\n"

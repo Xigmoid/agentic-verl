@@ -22,7 +22,6 @@ import json
 import os
 from pathlib import Path
 
-os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
 
 import pandas as pd
 

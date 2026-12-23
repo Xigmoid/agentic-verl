@@ -31,7 +31,7 @@ from mswe_verl.protocol.constants import load_frozen
 logger = logging.getLogger(__name__)
 logger.setLevel(os.getenv("VERL_LOGGING_LEVEL", "WARN"))
 
-TRAJECTORY_DIR = os.environ.get("MSWE_TRAJECTORY_DIR", "/data/mswe_trajectories")
+TRAJECTORY_DIR = os.environ.get("MSWE_TRAJECTORY_DIR", "./outputs/mswe_trajectories")
 
 
 def _pool_config_from_env():

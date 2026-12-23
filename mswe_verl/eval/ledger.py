@@ -4,7 +4,7 @@ Every record must carry the mandatory fields (plan §3.10: 缺任一必存字段
 Runtime fingerprints (verl commit, vllm/torch versions, sandbox docker digest,
 dataset revision, harness sha256) are written once per run into the run meta file.
 
-Usage: python -m mswe_verl.eval.ledger --aggregate /data/mswe_trajectories/20261021
+Usage: python -m mswe_verl.eval.ledger --aggregate ./outputs/trajectories
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ def runtime_fingerprint() -> dict:
         "python": platform.python_version(),
         "torch": torch.__version__,
         "vllm": vllm.__version__,
-        "verl_commit": git_commit("/sharedata/djx_oss/verl-main"),
+        "verl_commit": git_commit(os.environ.get("VERL_ROOT", ".")),
         "mini_swe_agent_version": _mini_version(),
         "recorded_at": datetime.now().isoformat(timespec="seconds"),
     }

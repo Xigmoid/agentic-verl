@@ -23,7 +23,6 @@ import sys
 from pathlib import Path
 
 # HF 直连不可达:强制走镜像(本机网络约定,见 IMPLEMENTATION_PLAN.md §0)
-os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
 
 from datasets import load_dataset
 

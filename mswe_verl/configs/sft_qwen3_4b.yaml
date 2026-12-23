@@ -1,16 +1,15 @@
-# verl 多轮 SFT 配置(PLAN §3.7;数据由 mswe_verl/data/build_sft_from_d4.py 产出)
 data:
   train_batch_size: 128
-  tokenizer: null          # 由 model.path 推断
-  train_files: /sharedata/djx_oss/agentic_rl/mswe_verl/data/sft/sft_5k.parquet
+  tokenizer: null
+  train_files: ./mswe_verl/data/sft/train.parquet
   val_files: null
   max_length: 24576
   multiturn:
-    enable: true           # multiturn_sft_dataset: assistant=1 / 其他=0 逐 token loss_mask
+    enable: true
     messages_key: messages
 
 model:
-  path: /sharedata/mdl/Qwen/Qwen3-4B-Instruct-2507
+  path: Qwen/Qwen3-4B-Instruct-2507
   enable_gradient_checkpointing: true
 
 optim:
@@ -22,7 +21,7 @@ optim:
 trainer:
   n_gpus_per_node: 8
   nnodes: 1
-  default_local_dir: /data/checkpoints/mswe_sft
+  default_local_dir: ./checkpoints/sft/mswe-sft
   project_name: mswe_verl
-  experiment_name: sft_qwen3_4b_instruct_2507
-  logger: [console, mlflow]
+  experiment_name: mswe-sft-qwen3-4b
+  logger: ["console"]

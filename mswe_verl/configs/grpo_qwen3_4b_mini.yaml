@@ -1,57 +1,52 @@
-# GRPO 训练入口配置(PLAN §3.8;基模 D-Q1 已定板 Instruct-2507)
-# 启动: bash mswe_verl/run_grpo.sh(封装 HYDRA_FULL_ERROR / DOCKER_HOST / HF 端点)
 defaults:
   - ppo_trainer
   - _self_
 
 hydra:
   searchpath:
-    - file:///sharedata/djx_oss/verl-main/verl/trainer/config
+    - pkg://verl.trainer.config
   run:
-    dir: /sharedata/djx_oss/agentic_rl/mswe_verl/outputs/${trainer.experiment_name}
+    dir: ./mswe_verl/outputs/${trainer.experiment_name}
   sweep:
-    dir: /sharedata/djx_oss/agentic_rl/mswe_verl/outputs/${trainer.experiment_name}
+    dir: ./mswe_verl/outputs/${trainer.experiment_name}
     subdir: ${hydra.job.num}
 
 data:
-  train_batch_size: 12            # D-Q3 拍板: batch 12 × K 8 = 96 episodes 起步
+  train_files: ./mswe_verl/data/rl/train.parquet
+  val_files: ./mswe_verl/data/rl/val.parquet
+  train_batch_size: 12
   return_raw_chat: true
   max_length: 32768
-  # dataloader 每行字段(instance_id/problem_statement/image_name/group_idx/spec_json/raw_prompt/agent_name)
-  # 由 data/build_tasks.py 产出
 
 actor_rollout_ref:
   model:
-    path: /sharedata/mdl/Qwen/Qwen3-4B-Instruct-2507   # D-Q1 拍板(无思考模式)
+    path: Qwen/Qwen3-4B-Instruct-2507
     enable_gradient_checkpointing: true
   actor:
     use_kl_loss: true
     kl_loss_coef: 0.001
     clip_ratio: 0.2
-    ppo_mini_batch_size: 96          # = train_batch_size × K 全局
+    ppo_mini_batch_size: 96
   ref: {}
   rollout:
     name: vllm
-    mode: async                      # 本 fork 仅支持 async
-    n: 8                             # K=8(D-Q3;消融 4/8/16 后定)
-    prompt_length: 8192              # instance prompt(problem_statement 截断在 build_tasks 门禁)
-    response_length: 24576           # prompt+response = 32768 = max_model_len
+    mode: async
+    n: 8
+    prompt_length: 8192
+    response_length: 24576
     max_model_len: 32768
-    temperature: 1.0                 # frozen.sampling 同源(§6.1 B5)
+    temperature: 1.0
     top_p: 1.0
     val_kwargs:
-      temperature: 0.0               # dev 评测贪心(与 mini runner 口径一致)
+      temperature: 0.0
       top_p: 1.0
       do_sample: false
     agent:
       default_agent_loop: mini_swe_agent
-      agent_loop_config_path: /sharedata/djx_oss/agentic_rl/mswe_verl/configs/agent_loop.mini.yaml
+      agent_loop_config_path: ./mswe_verl/configs/agent_loop.mini.yaml
     trace:
-      backend: mlflow
-      project_name: mswe_verl
-      experiment_name: grpo_qwen3_4b_instruct_2507
+      backend: null
 
-# reward 不走独立 reward function:loop 内 reward_score → rm_scores → 标准 GRPO 组内标准化
 reward_model:
   enable: false
   num_workers: null
@@ -73,6 +68,9 @@ custom_reward_function:
   path: null
   name: null
 
+algorithm:
+  adv_estimator: grpo
+
 trainer:
   n_gpus_per_node: 8
   nnodes: 1
@@ -80,5 +78,5 @@ trainer:
   save_freq: 10
   test_freq: 20
   project_name: mswe_verl
-  experiment_name: grpo_qwen3_4b_instruct_2507
+  experiment_name: mswe-grpo-qwen3-4b
   total_training_steps: 200

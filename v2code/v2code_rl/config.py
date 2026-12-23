@@ -18,7 +18,7 @@ PER_TURN_MAX_TOKENS = int(os.environ.get("V2CODE_PER_TURN_MAX_TOKENS", "2048"))
 EXEC_TIMEOUT = int(os.environ.get("V2CODE_EXEC_TIMEOUT", "60"))
 
 # root directory for per-episode workspaces (code files + rendered images)
-WORKDIR_ROOT = os.environ.get("V2CODE_WORKDIR_ROOT", "/sharedata/djx_oss/tmp/v2code_workspaces")
+WORKDIR_ROOT = os.environ.get("V2CODE_WORKDIR_ROOT", "./outputs/v2code_workspaces")
 
 # python interpreter used to execute generated code (defaults to the training
 # env's python, i.e. matplotlib/numpy are available)
@@ -78,7 +78,7 @@ JUDGE_TIMEOUT = float(os.environ.get("V2CODE_JUDGE_TIMEOUT", "180"))
 JUDGE_CONCURRENCY = int(os.environ.get("V2CODE_JUDGE_CONCURRENCY", "32"))
 JUDGE_VAL_ONLY = os.environ.get("V2CODE_JUDGE_VAL_ONLY", "1") == "1"
 JUDGE_LOG_DIR = os.environ.get(
-    "V2CODE_JUDGE_LOG_DIR", "/sharedata/djx_oss/agentic_rl/v2code/outputs/rl_logs/val_judge"
+    "V2CODE_JUDGE_LOG_DIR", "./outputs/val_judge"
 )
 
 # embedding backend: "dinov2" (default, structure-sensitive) or "clip"

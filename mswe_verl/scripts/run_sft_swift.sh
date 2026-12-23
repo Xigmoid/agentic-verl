@@ -1,23 +1,21 @@
 #!/usr/bin/env bash
-# SFT on the mswe-protocol traces (frozen mini-swe-agent 2.4.6 format) with ms-swift.
-# Input : data/sft/smith_nothink_train_mswe.jsonl (833 traces, multi-turn messages)
-# Output: checkpoints/sft/qwen35-2b-sft-smith-swift (HF weights, ready for RL)
+# Usage: MODEL_PATH=/path/to/model bash mswe_verl/scripts/run_sft_swift.sh [extra swift args...]
 set -euo pipefail
 
-ROOT=/sharedata/djx_oss/agentic_rl
-DATA=$ROOT/mswe_verl/data/sft/smith_nothink_train_mswe.jsonl
-OUT=$ROOT/checkpoints/sft/qwen35-2b-sft-smith-swift
-GPUS=${GPUS:-4,5,6,7}
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SUB_ROOT="$REPO_ROOT/mswe_verl"
+DATA="${DATA:-$SUB_ROOT/data/sft/train_mswe.jsonl}"
+OUT="${OUT:-$REPO_ROOT/checkpoints/sft/mswe-swift}"
+MODEL_PATH="${MODEL_PATH:-Qwen/Qwen3.5-2B}"
+GPUS="${CUDA_VISIBLE_DEVICES:-0,1,2,3}"
 NG=$(python3 -c "print(len('$GPUS'.split(',')))")
 
-source /root/miniconda3/etc/profile.d/conda.sh
-conda activate swift
+mkdir -p "$OUT"
 
-# shellcheck disable=SC2086
-CUDA_VISIBLE_DEVICES=$GPUS \
-NPROC_PER_NODE=$NG \
+CUDA_VISIBLE_DEVICES="$GPUS" \
+NPROC_PER_NODE="$NG" \
 swift sft \
-    --model /sharedata/mdl/Qwen/Qwen3.5-2B \
+    --model "$MODEL_PATH" \
     --dataset "$DATA" \
     --tuner_type full \
     --torch_dtype bfloat16 \

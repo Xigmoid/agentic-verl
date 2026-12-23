@@ -6,6 +6,7 @@
 Drops samples whose token length exceeds --max-tokens.
 """
 from __future__ import annotations
+import os
 
 import argparse
 import glob
@@ -15,8 +16,8 @@ from pathlib import Path
 import pandas as pd
 from transformers import AutoTokenizer
 
-OUT_DIR = Path("/sharedata/djx_oss/agentic_rl/mswe_verl/data/sft")
-MODEL = "/sharedata/mdl/Qwen/Qwen3-8B"
+OUT_DIR = Path(__file__).resolve().parents[1] / "data/sft"
+MODEL = os.environ.get("MODEL_PATH", "Qwen/Qwen3-8B")
 
 
 def main() -> None:

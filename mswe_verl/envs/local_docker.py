@@ -6,7 +6,7 @@ Lifecycle per episode (plan §3.4):
   docker rm -f on release (or retain for verifier reuse, plan P2)
 
 All blocking docker calls go through asyncio subprocess. The docker CLI talks to the
-sandbox daemon via DOCKER_HOST (default unix:///data/docker-sandbox/docker.sock).
+sandbox daemon via DOCKER_HOST (default unix:///var/run/docker.sock).
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from mswe_verl.envs.base import ExecResult, SandboxInfo, build_command, check_su
 from mswe_verl.protocol.constants import load_frozen
 from mswe_verl.protocol.renderer import PlatformInfo
 
-DEFAULT_DOCKER_HOST = "unix:///data/docker-sandbox/docker.sock"
+DEFAULT_DOCKER_HOST = "unix:///var/run/docker.sock"
 
 
 def docker_client_env() -> dict:

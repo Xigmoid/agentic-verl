@@ -9,7 +9,7 @@ import os
 # ---------------------------------------------------------------------------
 # Root that contains train/ valid_seen/ valid_unseen/ (ALFWorld json_2.1.1 dump)
 ALFWORLD_DATA_ROOT = os.environ.get(
-    "ALFWORLD_DATA_ROOT", "/sharedata/djx_oss/data/alfworld-data/json_2.1.1"
+    "ALFWORLD_DATA_ROOT", "./data/alfworld/json_2.1.1"
 )
 
 TRAIN_SPLIT_DIR = os.path.join(ALFWORLD_DATA_ROOT, "train")
