@@ -1,0 +1,215 @@
+<svg class="diagram" viewBox="0 0 1120 584" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="agentic-verl 统一训练数据流图">
+  <style>
+    text { font-family: "Inter", "PingFang SC", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif; }
+    .mono { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; }
+  </style>
+  <defs>
+    <pattern id="dot-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#e2e8f0" />
+    </pattern>
+  </defs>
+  <rect width="1120" height="584" rx="16" fill="#ffffff" />
+  <rect width="1120" height="584" rx="16" fill="url(#dot-grid)" />
+    <defs>
+      <!-- Soft card shadow -->
+      <filter id="card-shadow" x="-6%" y="-10%" width="112%" height="128%">
+        <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.06" />
+      </filter>
+      <filter id="pill-shadow" x="-10%" y="-20%" width="120%" height="150%">
+        <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.06" />
+      </filter>
+
+      <!-- Gradients -->
+      <linearGradient id="grad-indigo" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#eef2ff" />
+        <stop offset="100%" stop-color="#e0e7ff" />
+      </linearGradient>
+      <linearGradient id="grad-emerald" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#ecfdf5" />
+        <stop offset="100%" stop-color="#d1fae5" />
+      </linearGradient>
+      <linearGradient id="grad-amber" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#fffbeb" />
+        <stop offset="100%" stop-color="#fef3c7" />
+      </linearGradient>
+      <linearGradient id="grad-violet" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#f5f3ff" />
+        <stop offset="100%" stop-color="#ede9fe" />
+      </linearGradient>
+      <linearGradient id="grad-loop-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#f8fafc" stop-opacity="0.92" />
+        <stop offset="100%" stop-color="#f1f5f9" stop-opacity="0.72" />
+      </linearGradient>
+
+      <!-- Arrow markers -->
+      <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#64748b" />
+      </marker>
+      <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#4f46e5" />
+      </marker>
+      <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#059669" />
+      </marker>
+    </defs>
+
+    <!-- ==================== CONNECTORS ==================== -->
+    <path d="M 234 75 H 278" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow-slate)" />
+
+    <path d="M 580 75 H 642" fill="none" stroke="#4f46e5" stroke-width="2.2" marker-end="url(#arrow-indigo)" />
+    <g filter="url(#pill-shadow)">
+      <rect x="590" y="47" width="44" height="20" rx="10" fill="#4f46e5" />
+      <text x="612" y="60.5" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff" class="mono">× K</text>
+    </g>
+
+    <path d="M 145 466 V 168 Q 145 154 159 154 H 418 Q 432 154 432 140 V 124" fill="none" stroke="#4f46e5" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow-indigo)" />
+    <g filter="url(#pill-shadow)">
+      <rect x="64" y="274" width="162" height="46" rx="10" fill="#ffffff" stroke="#c7d2fe" stroke-width="1.3" />
+      <text x="145" y="294" text-anchor="middle" font-size="11.5" font-weight="600" fill="#4338ca">权重同步回 vLLM</text>
+      <text x="145" y="310" text-anchor="middle" font-size="10.5" fill="#64748b">进入下一轮 Rollout</text>
+    </g>
+
+    <path d="M 648 514 H 594" fill="none" stroke="#4f46e5" stroke-width="2.2" marker-end="url(#arrow-indigo)" />
+    <path d="M 320 514 H 272" fill="none" stroke="#4f46e5" stroke-width="2.2" marker-end="url(#arrow-indigo)" />
+
+    <!-- ==================== TOP ROW NODES ==================== -->
+    <g filter="url(#card-shadow)">
+      <rect x="24" y="32" width="210" height="86" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+      <rect x="38" y="44" width="54" height="18" rx="9" fill="#f1f5f9" />
+      <text x="65" y="56.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#475569" class="mono">INPUT</text>
+      <text x="38" y="81" font-size="15" font-weight="700" fill="#0f172a">Parquet 数据集</text>
+      <text x="38" y="101" font-size="11.5" fill="#64748b" class="mono">raw_prompt + extra_info</text>
+    </g>
+
+    <g filter="url(#card-shadow)">
+      <rect x="284" y="32" width="296" height="86" rx="14" fill="url(#grad-indigo)" stroke="#818cf8" stroke-width="1.6" />
+      <rect x="300" y="44" width="96" height="18" rx="9" fill="#4f46e5" />
+      <text x="348" y="56.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff" class="mono">VERL TRAINER</text>
+      <text x="300" y="81" font-size="15" font-weight="700" fill="#1e1b4b">verl PPO / GRPO Trainer</text>
+      <text x="300" y="101" font-size="11.5" fill="#4338ca" class="mono">rollout.n = K · 同题采样一组轨迹</text>
+    </g>
+
+    <!-- ==================== HERO ZONE: AGENT LOOP ==================== -->
+    <g>
+      <rect x="648" y="20" width="448" height="384" rx="18" fill="url(#grad-loop-bg)" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4" />
+      <text x="670" y="48" font-size="14" font-weight="700" fill="#0f172a">自定义 AgentLoop × K</text>
+      <rect x="960" y="31" width="116" height="22" rx="11" fill="#e2e8f0" />
+      <text x="1018" y="45.5" text-anchor="middle" font-size="10.5" font-weight="600" fill="#334155">多轮异步交互循环</text>
+
+      <path d="M 832 152 V 180" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow-slate)" />
+      <path d="M 832 268 V 296" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow-slate)" />
+
+      <path d="M 994 340 H 1042 Q 1054 340 1054 328 V 126 Q 1054 114 1042 114 H 1000" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#arrow-emerald)" />
+      <g filter="url(#pill-shadow)">
+        <rect x="1016" y="206" width="74" height="42" rx="10" fill="#ffffff" stroke="#a7f3d0" stroke-width="1.3" />
+        <text x="1053" y="224" text-anchor="middle" font-size="10.5" font-weight="600" fill="#065f46">未终止</text>
+        <text x="1053" y="239" text-anchor="middle" font-size="10.5" font-weight="600" fill="#065f46">未超预算</text>
+      </g>
+
+      <g filter="url(#card-shadow)">
+        <rect x="670" y="76" width="324" height="76" rx="13" fill="url(#grad-emerald)" stroke="#34d399" stroke-width="1.5" />
+        <rect x="910" y="88" width="70" height="20" rx="10" fill="#059669" />
+        <text x="945" y="101.5" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff" class="mono">mask = 1</text>
+        <text x="686" y="105" font-size="14.5" font-weight="700" fill="#064e3b">vLLM 异步生成</text>
+        <text x="686" y="126" font-size="11.5" fill="#047857" class="mono">server_manager.generate()</text>
+        <text x="686" y="142" font-size="11" fill="#065f46">assistant token_ids 原样追加</text>
+      </g>
+
+      <g filter="url(#card-shadow)">
+        <rect x="670" y="186" width="324" height="82" rx="13" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+        <rect x="916" y="198" width="64" height="20" rx="10" fill="#f1f5f9" />
+        <text x="948" y="211.5" text-anchor="middle" font-size="10" font-weight="600" fill="#475569">并发隔离</text>
+        <text x="686" y="215" font-size="14.5" font-weight="700" fill="#0f172a">外部环境执行与状态推进</text>
+        <text x="686" y="236" font-size="11.5" fill="#475569">ALFWorld 环境池 · Search-R1 检索服务</text>
+        <text x="686" y="253" font-size="11.5" fill="#475569">Docker SWE 沙箱池 · V2Code 代码渲染</text>
+      </g>
+
+      <g filter="url(#card-shadow)">
+        <rect x="670" y="302" width="324" height="76" rx="13" fill="url(#grad-amber)" stroke="#fbbf24" stroke-width="1.5" />
+        <rect x="910" y="314" width="70" height="20" rx="10" fill="#d97706" />
+        <text x="945" y="327.5" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff" class="mono">mask = 0</text>
+        <text x="686" y="331" font-size="14.5" font-weight="700" fill="#78350f">Observation 增量回注</text>
+        <text x="686" y="352" font-size="11.5" fill="#92400e">渲染为独立 user turn 追加至上下文</text>
+        <text x="686" y="368" font-size="11" fill="#b45309">避免整段重渲染导致的 token 漂移</text>
+      </g>
+    </g>
+
+    <path d="M 832 404 V 460" fill="none" stroke="#4f46e5" stroke-width="2.2" marker-end="url(#arrow-indigo)" />
+    <g filter="url(#pill-shadow)">
+      <rect x="742" y="421" width="180" height="24" rx="12" fill="#ffffff" stroke="#c7d2fe" stroke-width="1.2" />
+      <text x="832" y="436.5" text-anchor="middle" font-size="11" font-weight="600" fill="#4338ca">触发 answer / 终止 / 预算上限</text>
+    </g>
+
+    <!-- ==================== CENTER-LEFT INSET: TOKEN MASK SCHEMATIC ==================== -->
+    <g filter="url(#card-shadow)">
+      <rect x="256" y="206" width="350" height="198" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" />
+      <text x="274" y="232" font-size="13" font-weight="700" fill="#0f172a">增量 Token 账本与 Mask 示意</text>
+      <text x="274" y="249" font-size="11" fill="#64748b">仅模型自身生成的 assistant token 参与策略梯度</text>
+
+      <rect x="274" y="266" width="74" height="44" rx="8" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.2" />
+      <text x="311" y="285" text-anchor="middle" font-size="10.5" font-weight="600" fill="#334155">Prompt</text>
+      <text x="311" y="300" text-anchor="middle" font-size="9.5" fill="#64748b" class="mono">prompt_ids</text>
+
+      <rect x="356" y="266" width="60" height="44" rx="8" fill="#d1fae5" stroke="#34d399" stroke-width="1.2" />
+      <text x="386" y="285" text-anchor="middle" font-size="10.5" font-weight="700" fill="#065f46">Turn 1</text>
+      <text x="386" y="300" text-anchor="middle" font-size="9.5" fill="#047857" class="mono">mask=1</text>
+
+      <rect x="422" y="266" width="54" height="44" rx="8" fill="#fef3c7" stroke="#fbbf24" stroke-width="1.2" />
+      <text x="449" y="285" text-anchor="middle" font-size="10.5" font-weight="700" fill="#92400e">Obs 1</text>
+      <text x="449" y="300" text-anchor="middle" font-size="9.5" fill="#b45309" class="mono">mask=0</text>
+
+      <rect x="482" y="266" width="60" height="44" rx="8" fill="#d1fae5" stroke="#34d399" stroke-width="1.2" />
+      <text x="512" y="285" text-anchor="middle" font-size="10.5" font-weight="700" fill="#065f46">Turn T</text>
+      <text x="512" y="300" text-anchor="middle" font-size="9.5" fill="#047857" class="mono">mask=1</text>
+
+      <rect x="548" y="266" width="40" height="44" rx="8" fill="#ede9fe" stroke="#a78bfa" stroke-width="1.2" />
+      <text x="568" y="285" text-anchor="middle" font-size="10.5" font-weight="700" fill="#5b21b6">RM</text>
+      <text x="568" y="300" text-anchor="middle" font-size="9.5" fill="#6d28d9" class="mono">score</text>
+
+      <path d="M 358 318 V 325 H 586 V 318" fill="none" stroke="#94a3b8" stroke-width="1.3" />
+      <text x="472" y="340" text-anchor="middle" font-size="10.5" fill="#475569" class="mono">response_ids / response_mask</text>
+
+      <rect x="274" y="354" width="314" height="34" rx="8" fill="#f8fafc" stroke="#f1f5f9" stroke-width="1" />
+      <text x="431" y="375" text-anchor="middle" font-size="11" fill="#475569">
+        <tspan font-weight="600" fill="#5b21b6">reward_score</tspan> 写入轨迹末位有效 token 的 <tspan class="mono" fill="#334155">rm_scores</tspan>
+      </text>
+    </g>
+
+    <!-- ==================== BOTTOM ROW NODES ==================== -->
+    <g filter="url(#card-shadow)">
+      <rect x="648" y="466" width="448" height="96" rx="14" fill="url(#grad-violet)" stroke="#a78bfa" stroke-width="1.6" />
+      <rect x="664" y="478" width="136" height="18" rx="9" fill="#6d28d9" />
+      <text x="732" y="490.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff" class="mono">TRAJECTORY OUTPUT</text>
+      <text x="664" y="516" font-size="15" font-weight="700" fill="#2e1065" class="mono">AgentLoopOutput</text>
+
+      <rect x="664" y="527" width="84" height="22" rx="6" fill="#ffffff" stroke="#ddd6fe" stroke-width="1" />
+      <text x="706" y="541.5" text-anchor="middle" font-size="10.5" font-weight="600" fill="#4c1d95" class="mono">prompt_ids</text>
+
+      <rect x="756" y="527" width="96" height="22" rx="6" fill="#ffffff" stroke="#ddd6fe" stroke-width="1" />
+      <text x="804" y="541.5" text-anchor="middle" font-size="10.5" font-weight="600" fill="#4c1d95" class="mono">response_ids</text>
+
+      <rect x="860" y="527" width="106" height="22" rx="6" fill="#ffffff" stroke="#ddd6fe" stroke-width="1" />
+      <text x="913" y="541.5" text-anchor="middle" font-size="10.5" font-weight="600" fill="#4c1d95" class="mono">response_mask</text>
+
+      <rect x="974" y="527" width="104" height="22" rx="6" fill="#ffffff" stroke="#ddd6fe" stroke-width="1" />
+      <text x="1026" y="541.5" text-anchor="middle" font-size="10.5" font-weight="600" fill="#4c1d95" class="mono">reward_score</text>
+    </g>
+
+    <g filter="url(#card-shadow)">
+      <rect x="320" y="466" width="268" height="96" rx="14" fill="url(#grad-indigo)" stroke="#818cf8" stroke-width="1.6" />
+      <rect x="336" y="478" width="116" height="18" rx="9" fill="#4f46e5" />
+      <text x="394" y="490.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff" class="mono">GRPO ADVANTAGE</text>
+      <text x="336" y="516" font-size="15" font-weight="700" fill="#1e1b4b">组内优势归一化</text>
+      <text x="336" y="535" font-size="11.5" fill="#4338ca" class="mono">reward_score → rm_scores</text>
+      <text x="336" y="551" font-size="11" fill="#475569">无 Critic · 无需独立 Reward Model</text>
+    </g>
+
+    <g filter="url(#card-shadow)">
+      <rect x="24" y="466" width="242" height="96" rx="14" fill="url(#grad-indigo)" stroke="#818cf8" stroke-width="1.6" />
+      <rect x="40" y="478" width="104" height="18" rx="9" fill="#4f46e5" />
+      <text x="92" y="490.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff" class="mono">POLICY UPDATE</text>
+      <text x="40" y="516" font-size="15" font-weight="700" fill="#1e1b4b">Actor / Ref Forward</text>
+      <text x="40" y="535" font-size="11.5" fill="#4338ca" class="mono">PPO-Clip + KL Loss</text>
+      <text x="40" y="551" font-size="11" fill="#475569">仅对 mask = 1 的 token 回传梯度</text>
+    </g>
+  </svg>

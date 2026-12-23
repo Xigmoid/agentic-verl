@@ -1,171 +1,123 @@
-# Agentic RL：基于 verl 自定义 AgentLoop 的 GRPO 训练框架
+<div align="center">
 
-本仓库汇总了四个面向不同环境的 agentic reinforcement learning 训练项目。它们共享同一套基本思路：
+# agentic-verl
 
-- **训练引擎**：沿用 [verl](https://github.com/volcengine/verl) 的 PPO/GRPO trainer，不修改 trainer 核心逻辑；
-- **自定义交互**：用 `verl.experimental.agent_loop` 的 `AgentLoopBase` 实现一个异步 `AgentLoop`，通过 `@register` 注册，并由 YAML 的 `_target_` 加载；
-- **在线 rollout**：同一个 prompt 采样 `n` 条轨迹（GRPO 的组大小），每条轨迹在多轮循环中交替调用 vLLM 和外部环境；
-- **精确的 token mask**：把模型生成的 assistant token 与环境返回的 observation token 拼进同一个 `response_ids`，分别赋 `response_mask=1/0`，使 loss 只训练模型自己生成的部分；
-- **奖励接线**：`AgentLoopOutput.reward_score` 写入该轨迹最后一个有效 token 的 `rm_scores`，随后交给 GRPO 做组内标准化。除个别项目支持额外 reward function 外，不需要独立的 reward model；
-- **SFT 辅助**：部分项目额外提供轨迹筛选、rejection sampling 或多轮 SFT 入口。
+**基于 [verl](https://github.com/volcengine/verl) 自定义 `AgentLoop` 的多环境 Agentic RL（GRPO）训练代码库**
 
-四个子项目：
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.12+-3776AB.svg)](https://www.python.org/)
+[![Framework](https://img.shields.io/badge/Engine-verl_AgentLoop-orange.svg)](https://github.com/volcengine/verl)
+[![Algorithm](https://img.shields.io/badge/RL-GRPO-green.svg)](https://github.com/volcengine/verl)
 
-| 目录 | 任务 | 环境反馈 | 默认奖励 |
-|---|---|---|---|
-| [`alfworld/`](alfworld/) | ALFWorld 文本交互任务 | 动作执行后的文本 observation | 任务成功为 1，否则为 0；可选无效动作/超时惩罚（默认关闭） |
-| [`search_r1/`](search_r1/) | 基于检索的开放域 QA | 检索器返回的 passages | `0.7 × EM(answer) + 0.3 × format_valid` |
-| [`mswe_verl/`](mswe_verl/) | 在 Docker 沙箱中修复 SWE 任务 | 沙箱命令输出、退出码；评测时执行 SWE-bench verifier | SWE-bench 验证通过为 1，否则为 0 |
-| [`v2code/`](v2code/) | 看图写 matplotlib 代码 | 执行结果、报错与可选的回渲图片 | 格式分 + 视觉相似度分（DINOv2/CLIP embedding + SSIM，带 ink guard） |
+</div>
 
-## 共同训练流程
+`agentic-verl` 收录了四个面向不同交互环境的 Agentic Reinforcement Learning 训练项目，涵盖文本具身交互、多轮检索问答、Docker 沙箱代码修复与多模态看图写代码。所有子项目均**不修改 `verl` 的 PPO/GRPO Trainer 核心逻辑**，而是通过继承 `verl.experimental.agent_loop.AgentLoopBase` 实现多轮异步 rollout、精确的增量 token mask 记账以及环境内联奖励计算。
 
-```text
-Parquet(prompt + env metadata)
-          │
-          ▼
-verl ppo_trainer ── rollout.n = K ──► 自定义 AgentLoop × K（每个 prompt 一组）
-          │                               │
-          │                               ├─ server_manager.generate()  → vLLM token 生成
-          │                               ├─ 环境 step / 检索 / 代码执行
-          │                               ├─ observation 以 user-turn token 回注（mask=0）
-          │                               └─ 循环直到 answer、终止条件或预算上限
-          │
-          ◄── AgentLoopOutput(prompt_ids, response_ids, response_mask, reward_score)
-          │
-          ├─ reward_score → rm_scores → GRPO group-normalized advantage
-          ├─ actor / ref forward → PPO-clip + KL loss
-          └─ 更新后的权重同步回 vLLM，继续下一轮 rollout
-```
+> [!NOTE]
+> 本仓库是对多个内部实验项目的代码、配置与文档整理，并非可直接 `pip install` 的统一 PyPI 软件包。各子项目的依赖版本与启动脚本风格存在差异，且未包含模型权重、大型训练集、Docker 镜像或训练 checkpoint，复现前请先阅读对应子目录的 `README.md`。
 
-几个实现细节在四个项目中是共通的：
+## 项目总览
 
-1. **不复用 `tool_agent_loop` 的固定提示词**。每个项目在各自的 `*_rl/` 包里实现自己的协议：ALFWorld 的 ReAct 文本动作、Search-R1 的 `think/search/answer` 标签、mini-swe-agent 的 `mswea_bash_command` 代码围栏、V2Code 的 Python 代码围栏。
-2. **增量 token 记账**。assistant 的 `token_ids` 原样追加（mask=1）；observation 作为独立的 user turn 渲染后追加（mask=0，其中也包含下一轮生成提示的模板 token）。这样避免了整段对话重渲染带来的 token 不一致问题，尤其对 Qwen3.x 的 thinking 模板很重要。
-3. **GRPO 不需要 critic**。`algorithm.adv_estimator=grpo`，vLLM 以 async 模式提供多轮生成。各子项目的示例脚本主要使用 Qwen3.5 / Qwen3 系列。
-4. **环境并发要单独设计**。ALFWorld 有进程内 game env 池和线程安全补丁；mini-SWE 有 Docker sandbox 池；Search-R1 限制并发检索请求；V2Code 为每条轨迹创建独立工作目录。
+| 子项目 | 注册 `AgentLoop` | 任务场景 | 交互协议与环境反馈 | 默认奖励机制 | 核心依赖 | 详细文档 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **[ALFWorld](alfworld/)** | `alfworld_agent` | 文本具身交互任务 | ReAct (`Thought` / `Act`)；动作执行后的文本 observation | 任务成功 `1.0`，否则 `0.0`（可选非法动作/超时惩罚，默认关闭） | `alfworld`, `textworld`, `fast_downward` | [alfworld/README.md](alfworld/README.md) |
+| **[Search-R1](search_r1/)** | `searchr1_agent` | 多轮检索开放域 QA | `<think>` / `<search>` / `<information>` / `<answer>` 标签；检索器返回文档段落 | `0.7 × EM(answer) + 0.3 × format_valid`（格式分要求至少一次有效检索） | FAISS + Wikipedia 检索服务, `httpx` / `aiohttp` | [search_r1/README.md](search_r1/README.md) |
+| **[mini-SWE](mswe_verl/)** | `mini_swe_agent` | Docker 沙箱 SWE 代码修复 | mini-swe-agent 2.4.6 (`mswea_bash_command` 代码围栏)；命令输出与退出码 | SWE-bench verifier 验证通过 `1.0`，否则 `0.0` | Docker, SWE-bench / SWE-smith 镜像与数据 | [mswe_verl/README.md](mswe_verl/README.md) |
+| **[V2Code](v2code/)** | `v2code_agent` | 多模态看图写代码（matplotlib） | Python 代码围栏；执行结果、报错信息与可选回渲图像 | 格式分 + 视觉相似度分（DINOv2 / CLIP embedding + SSIM，带 ink guard；可选 LLM Judge） | `matplotlib`, `transformers`, `Pillow`, `opencv-python`, `numpy` | [v2code/README.md](v2code/README.md) |
 
-## 仓库结构
+部分子项目（如 `search_r1/`、`mswe_verl/`）同时提供轨迹筛选、拒绝采样（Rejection Sampling）与多轮 SFT 辅助脚本。
 
-```text
-agentic-rl/
-├── README.md
-├── alfworld/
-│   ├── alfworld_rl/            # AgentLoop、GameEnv、环境池、ALFWorld 线程安全补丁
-│   ├── configs/                # agent loop 注册 YAML 与 GRPO 配置
-│   ├── preprocess_alfworld.py  # 生成训练/验证 parquet
-│   ├── run_grpo.sh             # GRPO 启动脚本
-│   └── test_agent_loop.py      # 不依赖 GPU 的 loop 单元测试
-├── search_r1/
-│   ├── search_r1_rl/           # AgentLoop、retriever client、QA/format reward
-│   ├── data/                   # 预处理后的 QA parquet（需自行生成）
-│   ├── preprocess_nq.py        # 数据准备
-│   ├── launch_retriever.py     # 启动检索服务
-│   ├── start_retriever.sh
-│   ├── rejection_sampling.py   # 轨迹筛选 / SFT 数据生成
-│   └── run_grpo.sh
-├── mswe_verl/
-│   ├── protocol/               # mini-swe-agent 2.4.6 的动作解析、模板渲染、冻结常量
-│   ├── loop/                   # MiniSweAgentLoop、token accounting、metrics
-│   ├── envs/                   # Docker sandbox 与 sandbox pool
-│   ├── reward/                 # SWE-bench verifier、自检、reward hook
-│   ├── harness/                # frozen.yaml、协议文档与重建脚本
-│   ├── data/                   # 数据构建脚本与小型清单文件
-│   ├── configs/
-│   ├── tests/
-│   └── run_grpo.sh
-└── v2code/
-    ├── v2code_rl/              # AgentLoop、代码执行环境、相似度奖励、LLM judge
-    ├── configs/
-    ├── preprocess_v2code.py
-    ├── calibrate_reward.py
-    ├── eval_v2code.py
-    ├── demo_trajectory.py
-    ├── test_agent_loop.py
-    └── run_grpo.sh
-```
+## 架构与核心设计
 
-每个子目录中的 `README.md` 给出了对应项目的完整使用方法、配置项和实现说明。
+### 统一训练数据流
 
-## 运行前需要准备的环境
+<p align="center">
+  <img src="assets/training_dataflow.svg" alt="agentic-verl 统一训练数据流" width="100%" />
+</p>
 
-这些代码来自实际集群训练环境，**不是开箱即用的 PyPI 包**。复现时需要准备：
+### 跨项目共通实现要点
 
-- Linux + NVIDIA GPU，以及可用的 CUDA、PyTorch、vLLM、Ray；
-- 一个包含 `verl.experimental.agent_loop`（`AgentLoopBase`、`AgentLoopOutput`、`register`）的 verl 版本，并确保 `verl.trainer.main_ppo` 可用；
-- HuggingFace 模型（默认示例是基于 Qwen3/Qwen3.5 的模型或对应的 SFT checkpoint）；
-- 每个子项目 README 中列出的环境依赖、数据集、Docker 镜像或检索索引。
+1. **插件式注册与自定义协议**：不复用 `verl` 内置 `tool_agent_loop` 的固定提示词，各子项目通过 `@register("<name>")` 注册 `AgentLoopBase` 子类，并在 `configs/agent_loop*.yaml` 中以 `name` / `_target_` 声明加载；动作解析与提示词模板（ReAct、XML 标签、Bash / Python 代码围栏）均在各自模块内独立维护。
+2. **增量 Token 记账与精确 Mask**：将模型生成的 assistant `token_ids` 原样追加（`response_mask = 1`），将环境 observation 渲染为独立 user turn 后追加（`response_mask = 0`，含下一轮生成提示的模板 token）。这避免了整段对话重渲染导致的 tokenization 漂移，尤其适用于 Qwen3 / Qwen3.5 的 thinking 模板。
+3. **无 Critic / 无独立 RM 的轻量 GRPO 接线**：设置 `algorithm.adv_estimator=grpo`，由异步 vLLM 引擎驱动多轮采样；`AgentLoopOutput.reward_score` 直接写入轨迹末尾有效 token 的 `rm_scores`，交由 GRPO 做组内归一化，除特定可选 judge 外无需部署独立 Reward Model。
+4. **环境并发隔离**：针对同组 rollout 并发访问环境的场景，各项目分别实现了进程内环境池与线程安全补丁（`alfworld`）、Docker 沙箱池（`mswe_verl`）、异步检索并发限流（`search_r1`）以及按轨迹隔离的独立工作目录（`v2code`）。
 
-原始训练使用过 `verl 0.9.0.dev0` / `torch 2.9.0+cu130` / `vLLM 0.11.2` / `ray 2.58.0` / Python 3.12，以及面向 Qwen3.5 的较新环境（`torch 2.11`、`vLLM 0.20`、`transformers 5.x`）。verl 的 `experimental` API 变动较快，**请按所用 verl 版本的 API 对齐**，不要直接把不同版本的配置混用。
+## 快速开始
 
-### 1. 获取代码
+### 1. 环境要求
+
+复现前需准备以下基础环境：
+
+- **硬件与基础栈**：Linux + NVIDIA GPU，配置可用的 CUDA、PyTorch、vLLM 与 Ray。
+- **verl 版本**：需包含 `verl.experimental.agent_loop`（`AgentLoopBase`、`AgentLoopOutput`、`register`）以及 `verl.trainer.main_ppo`。
+- **基础模型**：HuggingFace 格式权重（示例配置主要面向 Qwen3 / Qwen3.5 系列或其 SFT checkpoint）。
+- **子项目专属依赖**：按各子项目 `README.md` 准备对应的数据集、Docker 镜像或检索索引。
+
+参考已验证过的两套实验环境（`verl.experimental` API 迭代较快，请按所用 `verl` 版本对齐配置，勿跨版本混用）：
+
+| 环境组合 | Python | PyTorch | vLLM | Ray | verl / Transformers |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 常规环境 | 3.12 | `2.9.0+cu130` | `0.11.2` | `2.58.0` | `verl 0.9.0.dev0` |
+| Qwen3.5 环境 | 3.12 | `2.11` | `0.20` | — | editable `verl` + `transformers 5.x` |
+
+### 2. 克隆仓库并配置 `PYTHONPATH`
 
 ```bash
 git clone https://github.com/Xigmoid/agentic-verl.git
 cd agentic-verl
-export REPO_ROOT=$PWD
-export PYTHONPATH=$REPO_ROOT:$PYTHONPATH
+export REPO_ROOT="$PWD"
+export PYTHONPATH="$REPO_ROOT${PYTHONPATH:+:$PYTHONPATH}"
 ```
 
-`PYTHONPATH` 必须包含仓库根目录，因为 `mswe_verl` 包位于根目录下；各启动脚本会在内部再次设置。
+`PYTHONPATH` 必须包含仓库根目录，确保 Ray worker 能正确导入顶层 `mswe_verl` 包及各子项目的 `*_rl` 模块。
 
-### 2. 修改集群内路径
+### 3. 适配本地路径与集群资源
 
-原脚本中保留了运行机器上的绝对路径（`/sharedata/djx_oss/...`、`/sharedata/mdl/...`）、conda 环境名和卡号。运行前请按本机环境替换：
+> [!IMPORTANT]
+> 仓库中的示例启动脚本与 YAML 保留了原始实验集群的绝对路径、conda 环境名与 GPU 编号。直接运行将会报路径或环境错误，请务必先检查并替换为本机配置，且不要将历史超参（batch size、学习率、总步数）直接用于生产。
+
+可使用以下命令快速定位所有需要替换的硬编码路径与环境激活语句：
 
 ```bash
-# 查看所有需要调整的路径
 grep -RIn '/sharedata/' --include='*.sh' --include='*.py' --include='*.yaml' .
 grep -RIn 'conda activate' --include='*.sh' .
 ```
 
-重点检查：
+重点核对以下配置项：
 
-- 各 `run_*.sh` 的 `ROOT`、`DATA_DIR`、`CKPT_DIR`、`HF_HOME`；
-- 各 GRPO 配置里的 `data.train_files`、`data.val_files`、`actor_rollout_ref.model.path`；
-- `actor_rollout_ref.rollout.agent.agent_loop_config_path` 和 `hydra.searchpath`；
-- `CUDA_VISIBLE_DEVICES`、`trainer.n_gpus_per_node` 与 `tensor_model_parallel_size`；
-- Search-R1 的检索服务地址，以及 V2Code 的 judge service / 相似度模型缓存路径。
+- **脚本环境变量**：各 `run_*.sh` 中的 `ROOT`、`DATA_DIR`、`CKPT_DIR`、`HF_HOME`、`TMPDIR` 与缓存目录；
+- **数据与模型路径**：GRPO YAML 中的 `data.train_files`、`data.val_files`、`actor_rollout_ref.model.path`；
+- **AgentLoop 注册路径**：`actor_rollout_ref.rollout.agent.agent_loop_config_path` 与 `hydra.searchpath`；
+- **并行与卡数**：`CUDA_VISIBLE_DEVICES`、`trainer.n_gpus_per_node`、`tensor_model_parallel_size`；
+- **外部服务地址**：Search-R1 的检索服务 URL、V2Code 的 LLM Judge 服务与相似度模型缓存路径、mini-SWE 的 `DOCKER_HOST`。
 
-仓库不包含模型权重、大型训练集、图片、沙箱镜像、checkpoint、训练日志和 `outputs/`。这些内容需要按各子项目 README 准备。
+### 4. 单元测试与启动训练
 
-### 3. 最小冒烟
-
-在路径和依赖配置完成后，四个项目各自提供 `SMOKE=1` 小步数入口或独立测试，建议先跑测试再启动完整训练：
+建议先在纯 CPU 环境下运行单元测试，校验协议解析、token 拼接与 `response_mask` 边界，再按各子项目文档启动 GRPO 训练：
 
 ```bash
-# 示例：ALFWorld 一个极小的 GRPO smoke run
-SMOKE=1 bash alfworld/run_grpo.sh
+# 运行各子项目离线单元测试
+python alfworld/test_agent_loop.py
+python search_r1/test_agent_loop.py
+python v2code/test_agent_loop.py
+pytest mswe_verl/tests/test_parser.py mswe_verl/tests/test_token_accounting.py
 
-# 查看各项目提供的测试 / demo
-ls alfworld/test_agent_loop.py search_r1/test_agent_loop.py \
-   mswe_verl/tests/ v2code/test_agent_loop.py
+# 启动对应子项目的 GRPO 训练（运行前请先完成上方路径替换与数据准备）
+bash alfworld/run_grpo.sh
+bash search_r1/run_grpo.sh
+bash mswe_verl/run_grpo.sh
+bash v2code/run_grpo.sh
 ```
 
-不要直接把示例启动脚本用于生产：其中的 batch size、卡数、学习率、模型路径和总步数都是为原集群的具体资源设置的历史配置。
+## 致谢
 
-## 每个项目的入口
+本仓库的实现参考并依赖以下优秀开源项目，复现与二次开发时请遵守各上游仓库的许可证与使用条款：
 
-| 项目 | 详细 README | 训练启动 | 关键依赖 |
-|---|---|---|---|
-| ALFWorld | [alfworld/README.md](alfworld/README.md) | `bash alfworld/run_grpo.sh` | `alfworld`、`textworld`、`fast_downward` |
-| Search-R1 | [search_r1/README.md](search_r1/README.md) | `bash search_r1/run_grpo.sh` | 检索服务（FAISS + Wikipedia 索引）、`httpx`/`aiohttp` |
-| mini-SWE | [mswe_verl/README.md](mswe_verl/README.md) | `bash mswe_verl/run_grpo.sh` | Docker、SWE-bench/SWE-smith 任务与镜像、mini-swe-agent 2.4.6 协议 |
-| V2Code | [v2code/README.md](v2code/README.md) | `bash v2code/run_grpo.sh` | 可执行 matplotlib 的 Python、DINOv2/CLIP、Pillow、SCIPY/SSIM 依赖 |
+- [verl](https://github.com/volcengine/verl) — Volcano Engine Reinforcement Learning for LLMs
+- [ALFWorld](https://github.com/alfworld/alfworld) — Aligning Text and Embodied Environments for Interactive Learning
+- [Search-R1](https://github.com/PeterGriffinJin/Search-R1) — Training LLMs to Reason and Leverage Search Engines with RL
+- [mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent) & [SWE-bench](https://github.com/SWE-bench/SWE-bench) — Software Engineering Agent Protocol & Evaluation Harness
 
-## 贡献约定
+## 许可证
 
-如果要把某个子项目接入新的环境，最小改动集合是：
-
-1. 新建一个 `AgentLoopBase` 子类并注册唯一名称；
-2. 在 `configs/agent_loop.yaml` 中添加 `name` 与 `_target_`；
-3. 确保每个 environment 返回 observation 文本后，按“user turn → 模板渲染 → mask=0”追加到响应；
-4. 在 `AgentLoopOutput.reward_score` 返回一个标量奖励，并确认 `data.train_files` 中的行带有 loop 所需的 `raw_prompt` / `extra_info`；
-5. 用纯 CPU 的脚本先验证 `prompt_ids + response_ids == 完整对话 token`、mask 位置和 reward 边界，再上多卡训练。
-
-## 说明与边界
-
-- 这是对多个内部实验项目的代码与配置整理，**不是经过统一版本管理的单一软件包**；四个项目的依赖与脚本风格并不完全一致。
-- 当前仓库只整理代码、配置、文档和少量数据准备清单；没有上传用户数据、模型权重、日志、输出或 checkpoint。
-- 开源依赖归各自作者所有：verl、ALFWorld、Search-R1、mini-swe-agent、SWE-bench 等。请在复现前阅读对应仓库的许可证与使用条款。
-- 生产/对外部署前请自行检查并替换任何仅在内网有效的地址和路径。
+本仓库代码基于 [Apache License 2.0](LICENSE) 开源。
