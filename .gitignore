@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+venv_*/
+
+# Runtime artifact directories
+outputs/
+logs/
+metrics/
+checkpoints/
+ray_tmp/
+.cache/
+
+# Logs and temporary files
+*.log
+.DS_Store
+
+# Large generated artifacts (datasets, weights, archives)
+*.parquet
+*.jsonl
+*.arrow
+*.bin
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.zip
+*.tar
+*.tar.gz
+
+# Small data-prep sample and source manifests are intentionally kept
+!mswe_verl/data/dev_tasks_sbv200.parquet

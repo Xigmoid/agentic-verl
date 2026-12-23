@@ -1,0 +1,2 @@
+- name: mini_swe_agent
+  _target_: mswe_verl.loop.mini_agent_loop.MiniSweAgentLoop

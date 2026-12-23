@@ -1,0 +1,69 @@
+# GRPO 训练入口配置: ALFWorld × verl AgentLoop × Qwen3.5-4B
+# 启动: bash alfworld/run_grpo.sh [extra hydra overrides...]
+#
+# 设计要点(见 alfworld/README.md):
+#   - dataset 一行 = 一个 game: GRPO 组内 n 条 rollout 玩同一个任务
+#   - reward 在 agent loop 内用 env 的 won 标志直接给 reward_score,
+#     不需要 compute_score / reward manager
+#   - Qwen3.5 词表 248k, 必须 use_fused_kernels=True(全量 logits 反传 ~14GiB OOM)
+
+data:
+  train_files: /sharedata/djx_oss/agentic_rl/alfworld/data/alfworld_train.parquet
+  val_files: /sharedata/djx_oss/agentic_rl/alfworld/data/alfworld_val.parquet
+  train_batch_size: 16           # 16 prompts × n 8 = 128 episodes / step
+  return_raw_chat: true
+  max_length: 16384
+  apply_chat_template_kwargs:
+    enable_thinking: False       # Qwen3.5: 关思考, 空think块由模板给, 动作直接产出
+
+actor_rollout_ref:
+  model:
+    path: /sharedata/mdl/Qwen/Qwen3.5-4B
+    enable_gradient_checkpointing: true
+    use_fused_kernels: True      # 248k 词表必须
+    fused_kernel_options:
+      impl_backend: torch
+  actor:
+    use_kl_loss: true
+    kl_loss_coef: 0.001
+    clip_ratio: 0.2
+    ppo_mini_batch_size: 128     # = train_batch_size × n
+    optim:
+      lr: 1.0e-6
+  rollout:
+    name: vllm
+    mode: async
+    n: 8                         # GRPO 组大小 K=8
+    tensor_model_parallel_size: 1  # 4B 单卡放得下: TP=1 → 4 个 server 副本, 并发更高
+    prompt_length: 4096          # system(~450) + 首个 observation(~600) 足够
+    response_length: 8192        # 25 轮 × (assistant~40 + obs~150) + 余量
+    max_model_len: 16384         # 必须 >= prompt_length + response_length
+    gpu_memory_utilization: 0.7
+    temperature: 1.0
+    top_p: 1.0
+    multi_turn:
+      max_assistant_turns: 25    # agent loop 读这个字段当 max_steps
+    val_kwargs:
+      temperature: 0.0
+      top_p: 1.0
+      do_sample: false
+    agent:
+      default_agent_loop: alfworld_agent
+      agent_loop_config_path: /sharedata/djx_oss/agentic_rl/alfworld/configs/agent_loop.yaml
+      num_workers: 8
+
+# reward 不走独立 reward function: loop 内 reward_score → rm_scores → 标准 GRPO 组内标准化
+reward_model:
+  enable: false
+
+trainer:
+  n_gpus_per_node: 4                # 最后 4 张卡(GPU 4-7)
+  nnodes: 1
+  total_epochs: 1                # ~3500 games / 16 = ~220 steps
+  save_freq: 20
+  test_freq: 20
+  val_before_train: false
+  project_name: alfworld_verl
+  experiment_name: grpo_qwen35_4b_alfworld
+  default_local_dir: /sharedata/djx_oss/agentic_rl/checkpoints/rl/alfworld-qwen35-4b
+  logger: ["console"]

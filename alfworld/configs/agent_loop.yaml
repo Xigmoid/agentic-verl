@@ -1,0 +1,5 @@
+# custom agent loop registry for ALFWorld
+# The module must be importable inside every Ray worker (PYTHONPATH), see
+# run_alfworld.sh which exports PYTHONPATH=<repo>/alfworld
+- name: alfworld_agent
+  _target_: alfworld_rl.agent_loop.AlfWorldAgentLoop

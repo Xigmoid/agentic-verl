@@ -1,0 +1,5 @@
+# custom agent loop registry for visual2code
+# The module must be importable inside every Ray worker (PYTHONPATH), see
+# run_grpo.sh which exports PYTHONPATH=<repo>/v2code:<repo>
+- name: v2code_agent
+  _target_: v2code_rl.agent_loop.Visual2CodeAgentLoop

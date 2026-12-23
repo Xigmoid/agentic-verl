@@ -1,0 +1,93 @@
+# GRPO 训练配置 — Qwen3.5-2B + frozen mini-swe-agent 2.4.6 协议(定板 2026-11-20)
+# 启动: bash mswe_verl/run_grpo.sh
+defaults:
+  - ppo_trainer
+  - _self_
+
+hydra:
+  searchpath:
+    - file:///sharedata/djx_oss/verl-main/verl/trainer/config
+  run:
+    dir: /sharedata/djx_oss/agentic_rl/mswe_verl/outputs/${trainer.experiment_name}
+  sweep:
+    dir: /sharedata/djx_oss/agentic_rl/mswe_verl/outputs/${trainer.experiment_name}
+    subdir: ${hydra.job.num}
+
+data:
+  train_files: /sharedata/djx_oss/agentic_rl/mswe_verl/data/rl/smith_train.parquet
+  val_files: /sharedata/djx_oss/agentic_rl/mswe_verl/data/rl/smith_val.parquet
+  train_batch_size: 12            # 12 prompts × K 8 = 96 episodes/step
+  dataloader_num_workers: 2
+  return_raw_chat: true
+  max_length: 24576
+
+actor_rollout_ref:
+  model:
+    path: /sharedata/djx_oss/agentic_rl/checkpoints/sft/qwen35-2b-sft-smith-swift/v2-20261120-102815/checkpoint-26
+    enable_gradient_checkpointing: true
+    override_config:
+      attn_implementation: sdpa   # sft35rl 无 flash-attn
+  actor:
+    use_kl_loss: true
+    kl_loss_coef: 0.001
+    clip_ratio: 0.2
+    ppo_mini_batch_size: 12       # prompt 单位,内部 ×n 展开 = 96 sequences
+    ppo_micro_batch_size_per_gpu: 1
+  ref:
+    log_prob_micro_batch_size_per_gpu: 1
+  rollout:
+    name: vllm
+    mode: async
+    n: 8                          # K=8
+    prompt_length: 8192
+    response_length: 16384        # 与 max_model_len 合计 24576
+    max_model_len: 24576
+    gpu_memory_utilization: 0.35  # vLLM 常驻(weights+KV ~32G),给 FSDP 留余量
+    enable_sleep_mode: false      # sleep→wake_up 重建与 FSDP 共存余量不足,随机 OOM(根因修复)
+    temperature: 1.0              # frozen.sampling 同源
+    top_p: 1.0
+    val_kwargs:
+      temperature: 0.0
+      top_p: 1.0
+      do_sample: false
+    agent:
+      default_agent_loop: mini_swe_agent
+      agent_loop_config_path: /sharedata/djx_oss/agentic_rl/mswe_verl/configs/agent_loop.mini.yaml
+    trace:
+      backend: null
+
+# reward 不走独立 reward function:loop 内 reward_score → rm_scores → 标准 GRPO 组内标准化
+reward_model:
+  enable: false
+  num_workers: null
+  reward_manager: null
+  reward_loop_source: null
+  reward_loop_module_path: null
+  reward_loop_class_name: null
+  enable_resource_pool: null
+  n_gpus_per_node: null
+  nnodes: null
+  model:
+    path: null
+    external_lib: null
+    trust_remote_code: null
+  rollout:
+    name: null
+
+custom_reward_function:
+  path: null
+  name: null
+
+algorithm:
+  adv_estimator: grpo
+
+trainer:
+  n_gpus_per_node: 4              # GPU 4-7(0-3 被其他作业占用)
+  nnodes: 1
+  total_epochs: 2                 # 1273 任务 ÷ 12 ≈ 106 步/epoch
+  total_training_steps: 200
+  save_freq: 40
+  max_actor_ckpt_to_keep: 2
+  test_freq: 20
+  project_name: mswe_verl
+  experiment_name: mswe-grpo-q35-2b

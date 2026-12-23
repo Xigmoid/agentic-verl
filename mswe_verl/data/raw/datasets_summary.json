@@ -1,0 +1,90 @@
+{
+  "d2_swe_smith.train": {
+    "repo": "SWE-bench/SWE-smith",
+    "rows": 59136,
+    "columns": [
+      "instance_id",
+      "patch",
+      "FAIL_TO_PASS",
+      "PASS_TO_PASS",
+      "image_name",
+      "repo",
+      "problem_statement"
+    ],
+    "sha256": "abc53f931ce7305d93013513aebfd759d5324cb865d5b90545dd3f969b7af83d"
+  },
+  "d3_swe_rebench.test": {
+    "repo": "nebius/SWE-rebench",
+    "rows": 21336,
+    "columns": [
+      "instance_id",
+      "base_commit",
+      "created_at",
+      "environment_setup_commit",
+      "hints_text",
+      "patch",
+      "problem_statement",
+      "repo",
+      "test_patch",
+      "meta",
+      "version",
+      "install_config",
+      "requirements",
+      "environment",
+      "FAIL_TO_PASS",
+      "FAIL_TO_FAIL",
+      "PASS_TO_PASS",
+      "PASS_TO_FAIL",
+      "license_name",
+      "docker_image",
+      "image_name"
+    ],
+    "sha256": "25b9b5c2548db187a8987515c6d36779e245c5499776e6ac3f6cd4475c5a4395"
+  },
+  "d3_swe_rebench.filtered": {
+    "repo": "nebius/SWE-rebench",
+    "rows": 6542,
+    "columns": [
+      "instance_id",
+      "base_commit",
+      "created_at",
+      "environment_setup_commit",
+      "hints_text",
+      "patch",
+      "problem_statement",
+      "repo",
+      "test_patch",
+      "meta",
+      "version",
+      "install_config",
+      "requirements",
+      "environment",
+      "FAIL_TO_PASS",
+      "FAIL_TO_FAIL",
+      "PASS_TO_PASS",
+      "PASS_TO_FAIL",
+      "license_name",
+      "docker_image",
+      "image_name"
+    ],
+    "sha256": "30111cc5934163f62aae205dcb8ba134d6cf89f79d9775296ea8c98d47f6dc8e"
+  },
+  "d1_swe_gym.train": {
+    "repo": "SWE-Gym/SWE-Gym",
+    "rows": 2438,
+    "columns": [
+      "instance_id",
+      "hints_text",
+      "patch",
+      "test_patch",
+      "created_at",
+      "problem_statement",
+      "repo",
+      "base_commit",
+      "version",
+      "PASS_TO_PASS",
+      "FAIL_TO_PASS"
+    ],
+    "sha256": "f895c498d225cf9d65f32026b4bd4e33a57a00e76530ccbfc9a3034289bde9f5"
+  }
+}
